@@ -70,3 +70,13 @@ describe('Horizon activity paging', () => {
     expect(mergeActivityItems(current, older)).toEqual([current[1], older[0], older[1]]);
   });
 });
+
+it('retains distinct operations in one transaction across overlapping pages', () => {
+  const tx = { id: 'tx', hash: 'same', date: '2026-02-01T00:00:00Z', type: 'transaction' };
+  const sent = { ...tx, id: 'op1', type: 'sent' };
+  const received = { ...tx, id: 'op2', type: 'received' };
+  const merged = mergeActivityItems([tx], [sent, received]);
+  expect(merged).toEqual([sent, received]);
+  expect(mergeActivityItems(merged, [tx, sent])).toEqual(merged);
+  expect(mergeActivityItems([sent], [received, tx])).toEqual(merged);
+});
