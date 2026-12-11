@@ -32,13 +32,18 @@ export type ActivityItemLike = {
 };
 
 export function mergeActivityItems<T extends ActivityItemLike>(current: T[], incoming: T[]): T[] {
+  // A transaction can contain multiple payment operations. Suppress only
+  // its summary, regardless of which page arrived first.
+  const items = [...current, ...incoming];
+  const detailed = new Set(
+    items.filter((item) => item.type !== 'transaction' && item.hash).map((item) => item.hash),
+  );
   const merged = new Map<string, T>();
-  for (const item of [...current, ...incoming]) {
-    const key = item.hash ? `hash:${item.hash}` : `id:${item.id}`;
-    const previous = merged.get(key);
-    if (!previous || (previous.type === 'transaction' && item.type !== 'transaction')) {
-      merged.set(key, item);
-    }
+  for (const item of items) {
+    const summary = item.type === 'transaction';
+    if (summary && detailed.has(item.hash)) continue;
+    const key = summary ? `tx:${item.hash || item.id}` : `op:${item.id}`;
+    if (!merged.has(key)) merged.set(key, item);
   }
   return [...merged.values()].sort((a, b) => Date.parse(b.date) - Date.parse(a.date));
 }
